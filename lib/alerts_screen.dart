@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'history_screen.dart'; // ✅ Added import
+import 'package:provider/provider.dart';
+import 'alert_state.dart';
+import 'soil_health_state.dart';
 
 class AlertsScreen extends StatefulWidget {
   const AlertsScreen({Key? key}) : super(key: key);
@@ -9,189 +11,202 @@ class AlertsScreen extends StatefulWidget {
 }
 
 class _AlertsScreenState extends State<AlertsScreen> {
-  // Track which bottom nav item is selected
-  int selectedBottomNav = 3; // Alerts is selected
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final alertState = context.read<AlertState>();
+      final soil = context.read<SoilHealthState>();
+      alertState.syncAlertsFromSoilState(soil);
+    });
+  }
+
+  Future<void> _refreshAlerts() async {
+    final alertState = context.read<AlertState>();
+    final soil = context.read<SoilHealthState>();
+    alertState.syncAlertsFromSoilState(soil);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Alerts synced from sensor data'),
+        behavior: SnackBarBehavior.floating,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        duration: const Duration(milliseconds: 1200),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final alertState = context.watch<AlertState>();
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F1EB), // Beige background color
+      backgroundColor: const Color(0xFFF5F1EB),
       body: SafeArea(
         child: Column(
           children: [
-            // Header Section
+            // ── Header ─────────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.all(20.0),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Alerts',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Alerts',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        alertState.unreadCount > 0
+                            ? '${alertState.unreadCount} unread'
+                            : 'All caught up!',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: alertState.unreadCount > 0
+                              ? const Color(0xFFD64545)
+                              : Colors.black45,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                  const Text(
-                    '10 unread',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Color(0xFFD64545),
-                      fontWeight: FontWeight.w600,
+                  // Refresh button
+                  GestureDetector(
+                    onTap: alertState.isLoading ? null : _refreshAlerts,
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(50),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: alertState.isLoading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF2D5F4C),
+                              ),
+                            )
+                          : const Icon(Icons.refresh_rounded,
+                              color: Color(0xFF2D5F4C), size: 22),
                     ),
                   ),
                 ],
               ),
             ),
 
-            // Alerts List
+            const SizedBox(height: 16),
+
+            // ── Alert List ──────────────────────────────────────────────
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                children: [
-                  _buildAlertCard(
-                    title: 'Nitrogen',
-                    description: 'Nitrogen is low',
-                    time: '46m ago',
-                    isWarning: true,
-                    hasUnreadBadge: false,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Soil Oxygen',
-                    description: 'High risk of iron poisoning to plants',
-                    time: '51m ago',
-                    isWarning: false,
-                    hasUnreadBadge: false,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Phosphorus',
-                    description: 'Phosphorus is high',
-                    time: '1h ago',
-                    isWarning: true,
-                    hasUnreadBadge: false,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Salt Level',
-                    description: 'Salt Level is low salt',
-                    time: '1h ago',
-                    isWarning: true,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Salt Level',
-                    description: 'Salt Level is slightly high',
-                    time: '35m ago',
-                    isWarning: true,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Soil Acidity',
-                    description: 'Soil Acidity is too acidic',
-                    time: '44m ago',
-                    isWarning: false,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Soil Oxygen',
-                    description: 'Oxygen levels are getting low',
-                    time: '53m ago',
-                    isWarning: true,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Potassium',
-                    description: 'Potassium is low',
-                    time: '1h ago',
-                    isWarning: true,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Soil Acidity',
-                    description: 'Soil Acidity is slightly alkaline',
-                    time: '36m ago',
-                    isWarning: true,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Soil Oxygen',
-                    description: 'Plants may face oxygen stress',
-                    time: '44m ago',
-                    isWarning: false,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Soil Acidity',
-                    description: 'Soil Acidity is too acidic',
-                    time: '53m ago',
-                    isWarning: false,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Potassium',
-                    description: 'Potassium is high',
-                    time: '54m ago',
-                    isWarning: true,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  _buildAlertCard(
-                    title: 'Phosphorus',
-                    description: 'Phosphorus is high',
-                    time: '1h ago',
-                    isWarning: true,
-                    hasUnreadBadge: true,
-                  ),
-
-                  const SizedBox(height: 20),
-                ],
-              ),
+              child: alertState.error != null && alertState.alerts.isEmpty
+                  ? _buildErrorState(alertState.error!)
+                  : alertState.alerts.isEmpty
+                  ? _buildEmptyState()
+                  : RefreshIndicator(
+                      onRefresh: _refreshAlerts,
+                      color: const Color(0xFF2D5F4C),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        itemCount: alertState.alerts.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final alert = alertState.alerts[index];
+                          return GestureDetector(
+                            onTap: () {
+                              context.read<AlertState>().markAsRead(index);
+                            },
+                            child: _buildAlertCard(
+                              title: alert['title'] as String,
+                              description: alert['description'] as String,
+                              time: alertState.timeAgoFrom(
+                                  alert['createdAt'] as DateTime),
+                              isWarning: alert['isWarning'] as bool,
+                              hasUnreadBadge: alert['isUnread'] as bool,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
             ),
           ],
         ),
       ),
-
-      // Bottom Navigation Bar
-      bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
 
-  // Alert Card Widget
+  Widget _buildErrorState(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_rounded, size: 62, color: Colors.black26),
+            const SizedBox(height: 14),
+            const Text(
+              'Unable to load alerts',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: Colors.black45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.notifications_none_rounded,
+              size: 64, color: Colors.black26),
+          SizedBox(height: 16),
+          Text(
+            'No alerts',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Colors.black45,
+            ),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'You\'re all caught up!',
+            style: TextStyle(fontSize: 14, color: Colors.black38),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAlertCard({
     required String title,
     required String description,
@@ -199,53 +214,39 @@ class _AlertsScreenState extends State<AlertsScreen> {
     required bool isWarning,
     required bool hasUnreadBadge,
   }) {
-    // Color scheme based on alert type
-    Color bgColor = isWarning
-        ? const Color(0xFFFFF8E8)  // Light yellow for warnings
-        : const Color(0xFFFCEBEB);  // Light red for critical
+    final bgColor =
+        isWarning ? const Color(0xFFFFF8E8) : const Color(0xFFFCEBEB);
+    final iconBgColor =
+        isWarning ? const Color(0xFFFFF4E0) : const Color(0xFFFCE4E4);
+    final iconColor =
+        isWarning ? const Color(0xFFD4A249) : const Color(0xFFD64545);
+    final titleColor =
+        isWarning ? const Color(0xFFD4A249) : const Color(0xFFD64545);
+    final iconData =
+        isWarning ? Icons.warning_amber_rounded : Icons.error_rounded;
 
-    Color iconBgColor = isWarning
-        ? const Color(0xFFFFF4E0)
-        : const Color(0xFFFCE4E4);
-
-    Color iconColor = isWarning
-        ? const Color(0xFFD4A249)  // Yellow
-        : const Color(0xFFD64545);  // Red
-
-    Color titleColor = isWarning
-        ? const Color(0xFFD4A249)
-        : const Color(0xFFD64545);
-
-    IconData iconData = isWarning
-        ? Icons.warning_amber
-        : Icons.error;
-
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: hasUnreadBadge ? bgColor : bgColor.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(15),
+        border: hasUnreadBadge
+            ? Border.all(color: iconColor.withValues(alpha: 0.3), width: 1)
+            : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Icon
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: iconBgColor,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              iconData,
-              color: iconColor,
-              size: 24,
-            ),
+            child: Icon(iconData, color: iconColor, size: 24),
           ),
-
           const SizedBox(width: 15),
-
-          // Content
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,7 +254,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: titleColor,
                   ),
@@ -261,181 +262,32 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Colors.black54,
-                  ),
+                  style: const TextStyle(fontSize: 13, color: Colors.black54),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(width: 10),
-
-          // Time and Badge
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Row(
-                children: [
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Colors.black38,
-                    ),
-                  ),
-                  if (hasUnreadBadge) ...[
-                    const SizedBox(width: 5),
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD64545),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Bottom Navigation Bar Widget
-  Widget _buildBottomNavigationBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.black,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildBottomNavItem(
-                icon: Icons.home,
-                label: 'Home',
-                isSelected: selectedBottomNav == 0,
-                onTap: () {
-                  Navigator.popUntil(context, (route) => route.isFirst);
-                },
-              ),
-              _buildBottomNavItem(
-                icon: Icons.eco,
-                label: 'Health',
-                isSelected: selectedBottomNav == 1,
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-              _buildBottomNavItem(
-                icon: Icons.lightbulb_outline,
-                label: 'Advice',
-                isSelected: selectedBottomNav == 2,
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-              _buildBottomNavItem(
-                icon: Icons.notifications_outlined,
-                label: 'Alerts',
-                isSelected: selectedBottomNav == 3,
-                badgeCount: 10,
-                onTap: () {
-                  // Already on this screen
-                },
-              ),
-              // ✅ History with Navigation
-              _buildBottomNavItem(
-                icon: Icons.access_time,
-                label: 'History',
-                isSelected: selectedBottomNav == 4,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const HistoryScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Bottom Navigation Item Widget
-  Widget _buildBottomNavItem({
-    required IconData icon,
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-    int? badgeCount,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                color: isSelected ? const Color(0xFF4CAF50) : Colors.white60,
-                size: 26,
-              ),
-              const SizedBox(height: 5),
               Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? const Color(0xFF4CAF50) : Colors.white60,
-                  fontSize: 12,
-                ),
+                time,
+                style: const TextStyle(fontSize: 12, color: Colors.black38),
               ),
-            ],
-          ),
-          // Badge for bottom nav
-          if (badgeCount != null)
-            Positioned(
-              top: -5,
-              right: -10,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD64545),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                constraints: const BoxConstraints(
-                  minWidth: 20,
-                  minHeight: 20,
-                ),
-                child: Center(
-                  child: Text(
-                    '$badgeCount',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
+              if (hasUnreadBadge) ...[
+                const SizedBox(height: 6),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: iconColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
-              ),
-            ),
+              ],
+            ],
+          ),
         ],
       ),
     );

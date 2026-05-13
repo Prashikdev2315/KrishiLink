@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'language_provider.dart';
 import 'translated_text.dart';
-import 'machine_linking_screen.dart'; // ✅ Changed import
+import 'machine_linking_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({Key? key}) : super(key: key);
@@ -12,13 +12,19 @@ class SignUpScreen extends StatefulWidget {
   State<SignUpScreen> createState() => _SignUpScreenState();
 }
 
-class _SignUpScreenState extends State<SignUpScreen> {
+class _SignUpScreenState extends State<SignUpScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _mobileController = TextEditingController();
   final TextEditingController _villageController = TextEditingController();
   final TextEditingController _districtController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   String? _selectedLanguage;
+  bool _isLoading = false;
+
+  late AnimationController _entranceController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
 
   final List<Map<String, String>> _indianLanguages = [
     {'name': 'English', 'native': 'English'},
@@ -32,38 +38,75 @@ class _SignUpScreenState extends State<SignUpScreen> {
     {'name': 'Kannada', 'native': 'ಕನ್ನಡ'},
   ];
 
-  void _handleSignUp() async {
-    if (_formKey.currentState!.validate()) {
-      if (_selectedLanguage == null) {
-        final lang = Provider.of<LanguageProvider>(context, listen: false);
-        String errorMsg = await lang.translate('Please select a preferred language');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                errorMsg,
-                style: const TextStyle(color: Colors.white),
-              ),
-              backgroundColor: const Color(0xFFD64545),
-            ),
-          );
-        }
-        return;
-      }
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      duration: const Duration(milliseconds: 650),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _entranceController, curve: Curves.easeOut),
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _entranceController, curve: Curves.easeOutCubic),
+    );
+    _entranceController.forward();
+  }
 
-      await Provider.of<LanguageProvider>(context, listen: false)
-          .changeLanguage(_selectedLanguage!);
+  @override
+  void dispose() {
+    _mobileController.dispose();
+    _villageController.dispose();
+    _districtController.dispose();
+    _entranceController.dispose();
+    super.dispose();
+  }
 
-      if (mounted) {
-        // ✅ Navigate to Machine Linking Screen
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const MachineLinkingScreen(),
-          ),
-        );
-      }
+  Future<void> _handleSignUp() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_selectedLanguage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Please select a preferred language'),
+          backgroundColor: const Color(0xFFD64545),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10)),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
     }
+
+    setState(() => _isLoading = true);
+    HapticFeedback.mediumImpact();
+
+    await Provider.of<LanguageProvider>(context, listen: false)
+        .changeLanguage(_selectedLanguage!);
+
+    // Simulate network delay
+    await Future.delayed(const Duration(milliseconds: 700));
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => const MachineLinkingScreen(),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+          opacity: animation,
+          child: child,
+        ),
+        transitionDuration: const Duration(milliseconds: 350),
+      ),
+    );
   }
 
   @override
@@ -73,297 +116,299 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F1EB),
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back),
-                    color: Colors.black87,
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                  ),
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 30),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ── Top Bar ─────────────────────────────────────
+                      Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black
+                                        .withValues(alpha: 0.06),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 18,
+                                color: Colors.black87,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          // ── Onboarding Step Indicator ────────────────
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Step 1 of 2',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.black38,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: const LinearProgressIndicator(
+                                    value: 0.5,
+                                    backgroundColor: Color(0xFFE0E0E0),
+                                    color: Color(0xFF2D5F4C),
+                                    minHeight: 5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 32),
 
-                  const TranslatedText(
-                    'Create Account',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                  ),
+                      // ── Header ────────────────────────────────────────
+                      const TranslatedText(
+                        'Create Account',
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const TranslatedText(
+                        'Fill in your details to get started',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.black45,
+                        ),
+                      ),
 
-                  const SizedBox(height: 10),
+                      const SizedBox(height: 32),
 
-                  const TranslatedText(
-                    'Sign up to get started',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.black54,
-                    ),
-                  ),
-
-                  const SizedBox(height: 35),
-
-                  const TranslatedText(
-                    'Mobile Number',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF2D5F4C),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  FutureBuilder<String>(
-                    future: lang.translate('Enter mobile number'),
-                    builder: (context, hintSnapshot) {
-                      return TextFormField(
+                      // ── Mobile Number ─────────────────────────────────
+                      _buildFieldLabel('Mobile Number'),
+                      const SizedBox(height: 8),
+                      TextFormField(
                         controller: _mobileController,
                         keyboardType: TextInputType.phone,
                         maxLength: 10,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        style: const TextStyle(fontSize: 16),
-                        decoration: InputDecoration(
-                          hintText: hintSnapshot.data ?? 'Enter mobile number',
-                          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
-                          prefixIcon: const Icon(
-                            Icons.phone_android,
-                            color: Color(0xFF2D5F4C),
-                            size: 22,
-                          ),
-                          counterText: '',
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFF2D5F4C), width: 2),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
-                          ),
-                          errorStyle: const TextStyle(fontSize: 12, height: 0.8),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: _fieldDecoration(
+                          hint: 'Enter your 10-digit number',
+                          icon: Icons.phone_android_rounded,
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return lang.translateSync('Please enter mobile number');
+                            return lang.translateSync(
+                                'Please enter mobile number');
                           }
                           if (value.length != 10) {
-                            return lang.translateSync('Mobile number must be 10 digits');
+                            return lang.translateSync(
+                                'Mobile number must be 10 digits');
                           }
                           return null;
                         },
-                      );
-                    },
-                  ),
+                      ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 18),
 
-                  const TranslatedText(
-                    'Preferred Language',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF2D5F4C),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  FutureBuilder<String>(
-                    future: lang.translate('Select your preferred language'),
-                    builder: (context, hintSnapshot) {
-                      return Container(
+                      // ── Preferred Language ────────────────────────────
+                      _buildFieldLabel('Preferred Language'),
+                      const SizedBox(height: 8),
+                      Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(15),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: DropdownButtonFormField<String>(
-                          value: _selectedLanguage,
+                          initialValue: _selectedLanguage,
                           isExpanded: true,
+                          borderRadius: BorderRadius.circular(16),
                           decoration: InputDecoration(
                             border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                            prefixIcon: const Icon(Icons.language, color: Color(0xFF2D5F4C)),
-                            hintText: hintSnapshot.data ?? 'Select your preferred language',
-                            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFF2D5F4C), width: 2),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 18),
+                            prefixIcon: const Icon(Icons.language_rounded,
+                                color: Color(0xFF2D5F4C)),
+                            hintText: 'Select your preferred language',
+                            hintStyle: TextStyle(
+                                color: Colors.grey[400], fontSize: 14),
                           ),
                           items: _indianLanguages.map((languageMap) {
                             return DropdownMenuItem<String>(
                               value: languageMap['name'],
                               child: Text(
-                                '${languageMap['native']} (${languageMap['name']})',
+                                '${languageMap['native']}  (${languageMap['name']})',
                                 style: const TextStyle(fontSize: 14),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             );
                           }).toList(),
                           onChanged: (value) {
-                            setState(() {
-                              _selectedLanguage = value;
-                            });
+                            setState(() => _selectedLanguage = value);
                           },
                           dropdownColor: Colors.white,
-                          icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF2D5F4C)),
+                          icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                              color: Color(0xFF2D5F4C)),
                         ),
-                      );
-                    },
-                  ),
+                      ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 18),
 
-                  const TranslatedText(
-                    'Village',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF2D5F4C),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  FutureBuilder<String>(
-                    future: lang.translate('Enter village name'),
-                    builder: (context, hintSnapshot) {
-                      return TextFormField(
+                      // ── Village ───────────────────────────────────────
+                      _buildFieldLabel('Village'),
+                      const SizedBox(height: 8),
+                      TextFormField(
                         controller: _villageController,
-                        style: const TextStyle(fontSize: 16),
-                        decoration: InputDecoration(
-                          hintText: hintSnapshot.data ?? 'Enter village name',
-                          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
-                          prefixIcon: const Icon(Icons.location_city, color: Color(0xFF2D5F4C), size: 22),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFF2D5F4C), width: 2),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
-                          ),
-                          errorStyle: const TextStyle(fontSize: 12, height: 0.8),
+                        textCapitalization: TextCapitalization.words,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: _fieldDecoration(
+                          hint: 'Enter your village name',
+                          icon: Icons.location_city_rounded,
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return lang.translateSync('Please enter village name');
+                            return lang
+                                .translateSync('Please enter village name');
                           }
                           return null;
                         },
-                      );
-                    },
-                  ),
+                      ),
 
-                  const SizedBox(height: 20),
+                      const SizedBox(height: 18),
 
-                  const TranslatedText(
-                    'District',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF2D5F4C),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  FutureBuilder<String>(
-                    future: lang.translate('Enter district name'),
-                    builder: (context, hintSnapshot) {
-                      return TextFormField(
+                      // ── District ──────────────────────────────────────
+                      _buildFieldLabel('District'),
+                      const SizedBox(height: 8),
+                      TextFormField(
                         controller: _districtController,
-                        style: const TextStyle(fontSize: 16),
-                        decoration: InputDecoration(
-                          hintText: hintSnapshot.data ?? 'Enter district name',
-                          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
-                          prefixIcon: const Icon(Icons.map, color: Color(0xFF2D5F4C), size: 22),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFF2D5F4C), width: 2),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
-                          ),
-                          errorStyle: const TextStyle(fontSize: 12, height: 0.8),
+                        textCapitalization: TextCapitalization.words,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: _fieldDecoration(
+                          hint: 'Enter your district name',
+                          icon: Icons.map_rounded,
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return lang.translateSync('Please enter district name');
+                            return lang
+                                .translateSync('Please enter district name');
                           }
                           return null;
                         },
-                      );
-                    },
-                  ),
+                      ),
 
-                  const SizedBox(height: 35),
+                      const SizedBox(height: 36),
 
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: FutureBuilder<String>(
-                      future: lang.translate('Sign Up'),
-                      builder: (context, snapshot) {
-                        return ElevatedButton(
-                          onPressed: _handleSignUp,
+                      // ── Sign Up Button ────────────────────────────────
+                      SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _handleSignUp,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF2D5F4C),
                             foregroundColor: Colors.white,
+                            disabledBackgroundColor: const Color(0xFF2D5F4C)
+                                .withValues(alpha: 0.6),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
+                              borderRadius: BorderRadius.circular(16),
                             ),
-                            elevation: 2,
-                            shadowColor: const Color(0xFF2D5F4C).withOpacity(0.3),
+                            elevation: 4,
+                            shadowColor: const Color(0xFF2D5F4C)
+                                .withValues(alpha: 0.4),
                           ),
-                          child: Text(
-                            snapshot.data ?? 'Sign Up',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                            ),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    key: ValueKey('loading'),
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : const Text(
+                                    key: ValueKey('label'),
+                                    'Create Account',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
                           ),
-                        );
-                      },
-                    ),
-                  ),
+                        ),
+                      ),
 
-                  const SizedBox(height: 20),
-                ],
+                      const SizedBox(height: 16),
+
+                      // ── Terms note ────────────────────────────────────
+                      Center(
+                        child: Text(
+                          'By signing up, you agree to our Terms of Service',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.black.withValues(alpha: 0.35),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -372,11 +417,54 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  @override
-  void dispose() {
-    _mobileController.dispose();
-    _villageController.dispose();
-    _districtController.dispose();
-    super.dispose();
+  // ── Shared field label ─────────────────────────────────────────────────────
+  Widget _buildFieldLabel(String label) {
+    return TranslatedText(
+      label,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Color(0xFF2D5F4C),
+        letterSpacing: 0.3,
+      ),
+    );
+  }
+
+  // ── Shared InputDecoration factory ────────────────────────────────────────
+  InputDecoration _fieldDecoration({
+    required String hint,
+    required IconData icon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
+      prefixIcon: Icon(icon, color: const Color(0xFF2D5F4C), size: 22),
+      counterText: '',
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFF2D5F4C), width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFD64545), width: 2),
+      ),
+      errorStyle: const TextStyle(fontSize: 12, height: 0.9),
+    );
   }
 }

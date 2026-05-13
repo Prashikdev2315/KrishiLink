@@ -1,85 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:translator/translator.dart';
+import 'app_translations.dart';
 
+/// Manages the active UI language fully offline using [AppTranslations].
+/// No external API is called — all translations are bundled in the app.
 class LanguageProvider extends ChangeNotifier {
   String _currentLanguage = 'English';
-  final GoogleTranslator _translator = GoogleTranslator();
-
-  // Cache for translations to avoid repeated API calls
-  final Map<String, Map<String, String>> _translationCache = {};
 
   String get currentLanguage => _currentLanguage;
 
-  // Language code mapping
-  final Map<String, String> _languageCodes = {
-    'English': 'en',
-    'Hindi': 'hi',
-    'Bengali': 'bn',
-    'Marathi': 'mr',
-    'Telugu': 'te',
-    'Tamil': 'ta',
-    'Gujarati': 'gu',
-    'Urdu': 'ur',
-    'Kannada': 'kn',
-  };
+  /// Languages supported offline (backed by AppTranslations).
+  static const List<String> supportedLanguages = [
+    'English',
+    'Hindi',
+    'Marathi',
+    'Tamil',
+  ];
 
-  // Load saved language on app start
+  // ── Persistence ────────────────────────────────────────────────────────────
+
   Future<void> loadLanguage() async {
     final prefs = await SharedPreferences.getInstance();
-    _currentLanguage = prefs.getString('selected_language') ?? 'English';
+    final saved = prefs.getString('selected_language') ?? 'English';
+    _currentLanguage =
+        supportedLanguages.contains(saved) ? saved : 'English';
     notifyListeners();
   }
 
-  // Change language
   Future<void> changeLanguage(String language) async {
+    if (!supportedLanguages.contains(language)) return;
     _currentLanguage = language;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('selected_language', language);
     notifyListeners();
   }
 
-  // ✅ AUTO-TRANSLATE any text to current language
-  Future<String> translate(String englishText) async {
-    // If English, return as is
-    if (_currentLanguage == 'English') {
-      return englishText;
-    }
+  // ── Translation helpers ────────────────────────────────────────────────────
 
-    // Check cache first
-    if (_translationCache[_currentLanguage]?.containsKey(englishText) == true) {
-      return _translationCache[_currentLanguage]![englishText]!;
-    }
+  /// Returns the translated string for [key] in the current language.
+  /// Falls back to English, then the key itself.
+  String t(String key) => AppTranslations.translate(key, _currentLanguage);
 
-    try {
-      // Get language code
-      String targetLangCode = _languageCodes[_currentLanguage] ?? 'en';
-
-      // Translate using Google Translate
-      var translation = await _translator.translate(
-        englishText,
-        from: 'en',
-        to: targetLangCode,
-      );
-
-      // Cache the translation
-      _translationCache[_currentLanguage] ??= {};
-      _translationCache[_currentLanguage]![englishText] = translation.text;
-
-      return translation.text;
-    } catch (e) {
-      print('Translation error: $e');
-      return englishText; // Fallback to English on error
-    }
-  }
-
-  // ✅ Synchronous translate (uses cache or returns English)
+  /// Alias kept for backwards-compatibility with existing call-sites.
   String translateSync(String englishText) {
-    if (_currentLanguage == 'English') {
-      return englishText;
-    }
-
-    // Return cached translation or original text
-    return _translationCache[_currentLanguage]?[englishText] ?? englishText;
+    // Try to find by English value first, then treat as key.
+    final engMap = AppTranslations.translations['English'] ?? {};
+    final matches = engMap.entries
+        .where((e) => e.value == englishText)
+        .map((e) => e.key)
+        .toList();
+    final key = matches.isNotEmpty ? matches.first : null;
+    if (key != null) return AppTranslations.translate(key, _currentLanguage);
+    return AppTranslations.translate(englishText, _currentLanguage);
   }
+
+  /// Async variant — immediately resolved (no network needed).
+  Future<String> translate(String englishText) async =>
+      translateSync(englishText);
 }

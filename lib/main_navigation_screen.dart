@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'alert_state.dart';
+import 'language_provider.dart';
 import 'your_field_screen.dart';
 import 'field_health_screen.dart';
 import 'advice_screen.dart';
 import 'alerts_screen.dart';
 import 'history_screen.dart';
+import 'profile_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final int initialIndex;
@@ -26,80 +31,115 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _currentIndex = widget.initialIndex;
   }
 
-  // ✅ All screens stay in memory - no rebuild!
-  final List<Widget> _screens = const [
-    YourFieldScreen(),
-    FieldHealthScreen(),
-    AdviceScreen(),
-    AlertsScreen(),
-    HistoryScreen(),
-  ];
-
   void _onTabTapped(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
+    if (index == _currentIndex) return;
+    HapticFeedback.selectionClick();
+    setState(() => _currentIndex = index);
   }
+
+  // IndexedStack keeps all screens alive — no rebuild on tab switch.
+  late final List<Widget> _screens = [
+    YourFieldScreen(onNavigateTo: _onTabTapped),
+    const FieldHealthScreen(),
+    const AdviceScreen(),
+    const AlertsScreen(),
+    const HistoryScreen(),
+    const ProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final unreadCount = context.watch<AlertState>().unreadCount;
+    final lang = context.watch<LanguageProvider>();
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
         children: _screens,
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(),
+      bottomNavigationBar: _AnimatedBottomNavBar(
+        currentIndex: _currentIndex,
+        unreadCount: unreadCount,
+        lang: lang,
+        onTap: _onTabTapped,
+      ),
     );
   }
+}
 
-  Widget _buildBottomNavigationBar() {
+// ─────────────────────────────────────────────────────────────────────────────
+// Animated Bottom Navigation Bar
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _AnimatedBottomNavBar extends StatelessWidget {
+  final int currentIndex;
+  final int unreadCount;
+  final LanguageProvider lang;
+  final ValueChanged<int> onTap;
+
+  const _AnimatedBottomNavBar({
+    required this.currentIndex,
+    required this.unreadCount,
+    required this.lang,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.black,
+        color: const Color(0xFF1C1C1E),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 24,
+            offset: const Offset(0, -4),
           ),
         ],
       ),
       child: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildBottomNavItem(
-                icon: Icons.home,
-                label: 'Home',
-                isSelected: _currentIndex == 0,
-                onTap: () => _onTabTapped(0),
+              _NavButton(
+                icon: Icons.home_rounded,
+                label: lang.t('home'),
+                isSelected: currentIndex == 0,
+                onTap: () => onTap(0),
               ),
-              _buildBottomNavItem(
-                icon: Icons.eco,
-                label: 'Health',
-                isSelected: _currentIndex == 1,
-                onTap: () => _onTabTapped(1),
+              _NavButton(
+                icon: Icons.eco_rounded,
+                label: lang.t('health'),
+                isSelected: currentIndex == 1,
+                onTap: () => onTap(1),
               ),
-              _buildBottomNavItem(
-                icon: Icons.lightbulb_outline,
-                label: 'Advice',
-                isSelected: _currentIndex == 2,
-                onTap: () => _onTabTapped(2),
+              _NavButton(
+                icon: Icons.lightbulb_rounded,
+                label: lang.t('advice'),
+                isSelected: currentIndex == 2,
+                onTap: () => onTap(2),
               ),
-              _buildBottomNavItem(
-                icon: Icons.notifications_outlined,
-                label: 'Alerts',
-                isSelected: _currentIndex == 3,
-                badgeCount: 10,
-                onTap: () => _onTabTapped(3),
+              _NavButton(
+                icon: Icons.notifications_rounded,
+                label: lang.t('alerts'),
+                isSelected: currentIndex == 3,
+                badge: unreadCount,
+                onTap: () => onTap(3),
               ),
-              _buildBottomNavItem(
-                icon: Icons.access_time,
-                label: 'History',
-                isSelected: _currentIndex == 4,
-                onTap: () => _onTabTapped(4),
+              _NavButton(
+                icon: Icons.history_rounded,
+                label: lang.t('history'),
+                isSelected: currentIndex == 4,
+                onTap: () => onTap(4),
+              ),
+              _NavButton(
+                icon: Icons.person_rounded,
+                label: lang.t('profile'),
+                isSelected: currentIndex == 5,
+                onTap: () => onTap(5),
               ),
             ],
           ),
@@ -107,64 +147,112 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
     );
   }
+}
 
-  Widget _buildBottomNavItem({
-    required IconData icon,
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-    int? badgeCount,
-  }) {
+class _NavButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final int badge;
+  final VoidCallback onTap;
+
+  const _NavButton({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const activeColor = Color(0xFF4CAF50);
+    const inactiveColor = Color(0xFF8E8E93);
+    const activeBg = Color(0xFF2D5F4C);
+
     return GestureDetector(
       onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                color: isSelected ? const Color(0xFF4CAF50) : Colors.white60,
-                size: 26,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? const Color(0xFF4CAF50) : Colors.white60,
-                  fontSize: 12,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeInOut,
+        padding: EdgeInsets.symmetric(
+          horizontal: isSelected ? 12 : 8,
+          vertical: 8,
+        ),
+        decoration: BoxDecoration(
+          color: isSelected ? activeBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, anim) =>
+                      ScaleTransition(scale: anim, child: child),
+                  child: Icon(
+                    icon,
+                    key: ValueKey(isSelected),
+                    color: isSelected ? activeColor : inactiveColor,
+                    size: isSelected ? 22 : 20,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          if (badgeCount != null)
-            Positioned(
-              top: -5,
-              right: -10,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD64545),
-                  borderRadius: BorderRadius.circular(12),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeInOut,
+                  child: isSelected
+                      ? Row(
+                          children: [
+                            const SizedBox(width: 5),
+                            Text(
+                              label,
+                              style: const TextStyle(
+                                color: activeColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(),
                 ),
-                constraints: const BoxConstraints(
-                  minWidth: 20,
-                  minHeight: 20,
-                ),
-                child: Center(
-                  child: Text(
-                    '$badgeCount',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+              ],
+            ),
+            if (badge > 0)
+              Positioned(
+                top: -8,
+                right: -10,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD64545),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF1C1C1E),
+                      width: 1.5,
+                    ),
+                  ),
+                  constraints:
+                      const BoxConstraints(minWidth: 18, minHeight: 18),
+                  child: Center(
+                    child: Text(
+                      badge > 99 ? '99+' : '$badge',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

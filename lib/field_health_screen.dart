@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'advice_screen.dart';
-import 'alerts_screen.dart';
-import 'history_screen.dart';
-import 'your_field_screen.dart'; // ✅ ADD THIS IMPORT
+import 'package:provider/provider.dart';
+import 'soil_health_state.dart';
+import 'language_provider.dart';
 
 class FieldHealthScreen extends StatefulWidget {
   const FieldHealthScreen({Key? key}) : super(key: key);
@@ -12,113 +11,121 @@ class FieldHealthScreen extends StatefulWidget {
 }
 
 class _FieldHealthScreenState extends State<FieldHealthScreen> {
-  int selectedTab = 0;
-  int selectedBottomNav = 1;
+  int selectedTab = 0; // 0 = Soil Prep, 1 = Flooded Field
   bool showDetails = false;
+
+  bool _isOptimal(String s) => s == 'Optimal';
+
+  bool _isCritical(String s) =>
+      s == 'Too Acidic' || s == 'High' || s == 'Alkaline';
+
+  Color _statusColor(String s) {
+    if (_isOptimal(s)) return const Color(0xFF4CAF50);
+    if (_isCritical(s)) return const Color(0xFFD64545);
+    return const Color(0xFFD4A249);
+  }
+
+  Color _statusBg(String s) {
+    if (_isOptimal(s)) return const Color(0xFFE8F5E9);
+    if (_isCritical(s)) return const Color(0xFFFCEBEB);
+    return const Color(0xFFFFF4E0);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final soil = context.watch<SoilHealthState>();
+    final lang = context.watch<LanguageProvider>();
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F1EB),
       body: SafeArea(
         child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
           child: Padding(
             padding: const EdgeInsets.all(20.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Field Health',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: const Icon(
-                        Icons.refresh,
-                        color: Colors.teal,
-                        size: 24,
-                      ),
-                    ),
-                  ],
+                // ── Header ─────────────────────────────────────────────
+                Text(
+                  lang.t('field_health'),
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'Live soil and water readings',
+                  style: const TextStyle(fontSize: 14, color: Colors.black45),
+                ),
+                const SizedBox(height: 24),
 
-                const SizedBox(height: 30),
-
+                // ── Phase Tab Buttons ───────────────────────────────────
                 Row(
                   children: [
                     Expanded(
                       child: _buildTabButton(
-                        label: 'Soil Prep',
-                        icon: Icons.layers,
+                        label: lang.t('soil_prep'),
+                        icon: Icons.layers_rounded,
                         isSelected: selectedTab == 0,
-                        onTap: () {
-                          setState(() {
-                            selectedTab = 0;
-                          });
-                        },
+                        onTap: () => setState(() => selectedTab = 0),
                       ),
                     ),
                     const SizedBox(width: 15),
                     Expanded(
                       child: _buildTabButton(
-                        label: 'Flooded Field',
-                        icon: Icons.water_drop,
+                        label: lang.t('flooded_field'),
+                        icon: Icons.water_drop_rounded,
                         isSelected: selectedTab == 1,
-                        onTap: () {
-                          setState(() {
-                            selectedTab = 1;
-                          });
-                        },
+                        onTap: () => setState(() => selectedTab = 1),
                       ),
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
+                // ── Show/Hide Details toggle ────────────────────────────
                 Align(
                   alignment: Alignment.centerRight,
                   child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        showDetails = !showDetails;
-                      });
-                    },
+                    onTap: () =>
+                        setState(() => showDetails = !showDetails),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            showDetails ? Icons.visibility_off : Icons.visibility,
+                            showDetails
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_rounded,
                             size: 18,
                             color: Colors.black54,
                           ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              showDetails ? 'Hide Details' : 'Show Details',
-                              style: const TextStyle(
-                                color: Colors.black54,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 6),
+                          Text(
+                            showDetails
+                                ? lang.t('hide_details')
+                                : lang.t('show_details'),
+                            style: const TextStyle(
+                              color: Colors.black54,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],
@@ -127,9 +134,30 @@ class _FieldHealthScreenState extends State<FieldHealthScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 25),
+                const SizedBox(height: 20),
 
-                selectedTab == 0 ? _buildSoilPrepContent() : _buildFloodedFieldContent(),
+                // ── Animated content switch ─────────────────────────────
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.04),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey(selectedTab),
+                    child: selectedTab == 0
+                        ? _buildSoilPrepContent(soil, lang)
+                        : _buildFloodedFieldContent(soil, lang),
+                  ),
+                ),
 
                 const SizedBox(height: 20),
               ],
@@ -137,339 +165,202 @@ class _FieldHealthScreenState extends State<FieldHealthScreen> {
           ),
         ),
       ),
-
-      bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
 
-  Widget _buildSoilPrepContent() {
+  // ── Phase 1 — Soil Preparation cards ─────────────────────────────────────
+
+  Widget _buildSoilPrepContent(SoilHealthState soil, LanguageProvider lang) {
+    const phase = 'phase1';
+    if (!soil.isActivePhase(phase)) return _buildEmptyState(lang);
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildHealthCard(
-          icon: Icons.eco,
-          label: 'Nitrogen',
-          status: 'Optimal',
-          statusColor: const Color(0xFF4CAF50),
-          statusBgColor: const Color(0xFFE8F5E9),
-          progress: 0.7,
-          progressColor: const Color(0xFF4CAF50),
-          iconColor: const Color(0xFF4CAF50),
-          iconBgColor: const Color(0xFFE8F5E9),
-          value: '45 kg/ha',
+          icon: Icons.eco_rounded,
+          label: lang.t('nitrogen'),
+          status: soil.nitrogenStatus(phase),
+          value: soil.nitrogenValue(phase),
+          progress: soil.nitrogenProgress(phase),
         ),
-
         const SizedBox(height: 15),
-
         _buildHealthCard(
-          icon: Icons.bolt,
-          label: 'Phosphorus',
-          status: 'High',
-          statusColor: const Color(0xFFD4A249),
-          statusBgColor: const Color(0xFFFFF4E0),
-          progress: 0.85,
-          progressColor: const Color(0xFFD4A249),
-          iconColor: const Color(0xFFD4A249),
-          iconBgColor: const Color(0xFFFFF8E1),
-          value: '68 kg/ha',
-          showWarning: true,
+          icon: Icons.bolt_rounded,
+          label: lang.t('phosphorus'),
+          status: soil.phosphorusStatus(phase),
+          value: soil.phosphorusValue(phase),
+          progress: soil.phosphorusProgress(phase),
         ),
-
         const SizedBox(height: 15),
-
         _buildHealthCard(
-          icon: Icons.water_drop,
-          label: 'Potassium',
-          status: 'High',
-          statusColor: const Color(0xFFD4A249),
-          statusBgColor: const Color(0xFFFFF4E0),
-          progress: 0.8,
-          progressColor: const Color(0xFFD4A249),
-          iconColor: const Color(0xFFD4A249),
-          iconBgColor: const Color(0xFFFFF8E1),
-          value: '152 kg/ha',
-          showWarning: true,
+          icon: Icons.grain_rounded,
+          label: lang.t('potassium'),
+          status: soil.potassiumStatus(phase),
+          value: soil.potassiumValue(phase),
+          progress: soil.potassiumProgress(phase),
         ),
-
         const SizedBox(height: 15),
-
         _buildHealthCard(
-          icon: Icons.science,
-          label: 'Soil Acidity',
-          status: 'Optimal',
-          statusColor: const Color(0xFF4CAF50),
-          statusBgColor: const Color(0xFFE8F5E9),
-          progress: 0.65,
-          progressColor: const Color(0xFF4CAF50),
-          iconColor: const Color(0xFF4CAF50),
-          iconBgColor: const Color(0xFFE8F5E9),
-          value: 'pH 6.2',
-          showWarning: true,
+          icon: Icons.science_rounded,
+          label: lang.t('soil_acidity'),
+          status: soil.soilAcidityStatus(phase),
+          value: soil.soilAcidityValue(phase),
+          progress: soil.soilAcidityProgress(phase),
         ),
-
         const SizedBox(height: 15),
-
         _buildHealthCard(
-          icon: Icons.show_chart,
-          label: 'Salt Level',
-          status: 'Optimal',
-          statusColor: const Color(0xFF4CAF50),
-          statusBgColor: const Color(0xFFE8F5E9),
-          progress: 0.15,
-          progressColor: const Color(0xFF4CAF50),
-          iconColor: const Color(0xFF4CAF50),
-          iconBgColor: const Color(0xFFE8F5E9),
-          value: '0.8 dS/m',
-        ),
-
-        const SizedBox(height: 25),
-
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2D5F4C),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: const Icon(
-                  Icons.info_outline,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Tap "Show Details" to see exact sensor values. Green means healthy, yellow needs attention, red needs action.',
-                  style: TextStyle(
-                    color: Colors.black54,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          icon: Icons.show_chart_rounded,
+          label: lang.t('salt_level'),
+          status: soil.saltLevelStatus(phase),
+          value: soil.saltLevelValue(phase),
+          progress: soil.saltLevelProgress(phase),
         ),
       ],
     );
   }
 
-  Widget _buildFloodedFieldContent() {
+  // ── Phase 2 — Flooded Field cards ────────────────────────────────────────
+
+  Widget _buildFloodedFieldContent(
+      SoilHealthState soil, LanguageProvider lang) {
+    const phase = 'phase2';
+    if (!soil.isActivePhase(phase)) return _buildEmptyState(lang);
+
     return Column(
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(30),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(25),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFAF5ED),
-                  borderRadius: BorderRadius.circular(60),
-                ),
-                child: const Icon(
-                  Icons.visibility,
-                  size: 60,
-                  color: Color(0xFFD4A249),
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4E0),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(
-                      Icons.warning_amber,
-                      color: Color(0xFFD4A249),
-                      size: 20,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Watch Closely',
-                      style: TextStyle(
-                        color: Color(0xFFD4A249),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              const Text(
-                'Oxygen levels are getting low',
-                style: TextStyle(
-                  color: Colors.black87,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 20),
-
-              Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F5F5),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2D5F4C),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.pan_tool,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text(
-                        'Consider draining water briefly to let air in.',
-                        style: TextStyle(
-                          color: Color(0xFF2D5F4C),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 20),
-
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE8F0ED),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2D5F4C),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: const Icon(
-                  Icons.info_outline,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'ORP measures oxygen in flooded soil. Healthy roots need good oxygen.',
-                  style: TextStyle(
-                    color: Colors.black54,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        // water_depth → Water Depth card (Phase 2 exclusive)
+        _buildWaterDepthCard(soil, lang),
       ],
     );
   }
 
-  Widget _buildTabButton({
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2D5F4C) : Colors.white,
-          borderRadius: BorderRadius.circular(15),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              color: isSelected ? Colors.white : Colors.black38,
-              size: 20,
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.black38,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+  // ── Water Depth Hero Card ─────────────────────────────────────────────────
+
+  Widget _buildWaterDepthCard(SoilHealthState soil, LanguageProvider lang) {
+    const phase = 'phase2';
+    final statusColor = _statusColor(soil.waterDepthStatus(phase));
+    final statusBg = _statusBg(soil.waterDepthStatus(phase));
+    final isOk = _isOptimal(soil.waterDepthStatus(phase));
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF1565C0).withValues(alpha: 0.08),
+            const Color(0xFF42A5F5).withValues(alpha: 0.05),
           ],
         ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFF1976D2).withValues(alpha: 0.2),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1976D2).withValues(alpha: 0.12),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE3F2FD),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(Icons.water_rounded,
+                color: Color(0xFF1976D2), size: 30),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  lang.t('water_depth'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  soil.waterDepthValue(phase),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1976D2),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: soil.waterDepthProgress(phase),
+                    backgroundColor: const Color(0xFFBBDEFB),
+                    color: const Color(0xFF1976D2),
+                    minHeight: 7,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: statusBg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isOk
+                      ? Icons.check_circle_rounded
+                      : Icons.warning_amber_rounded,
+                  color: statusColor,
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  soil.waterDepthStatus(phase),
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  // ── Health Card ───────────────────────────────────────────────────────────
 
   Widget _buildHealthCard({
     required IconData icon,
     required String label,
     required String status,
-    required Color statusColor,
-    required Color statusBgColor,
     required double progress,
-    required Color progressColor,
-    required Color iconColor,
-    required Color iconBgColor,
     required String value,
-    bool showWarning = false,
   }) {
+    final sColor = _statusColor(status);
+    final sBg = _statusBg(status);
+    final isOk = _isOptimal(status);
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -477,7 +368,7 @@ class _FieldHealthScreenState extends State<FieldHealthScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 5),
           ),
@@ -486,94 +377,79 @@ class _FieldHealthScreenState extends State<FieldHealthScreen> {
       child: Column(
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: iconBgColor,
+                  color: sBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: 24,
-                ),
+                child: Icon(icon, color: sColor, size: 24),
               ),
-              const SizedBox(width: 15),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: statusBgColor,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (showWarning)
-                      Icon(
-                        Icons.warning_amber,
-                        color: statusColor,
-                        size: 16,
-                      ),
-                    if (showWarning) const SizedBox(width: 5),
-                    if (!showWarning)
-                      Icon(
-                        Icons.check_circle,
-                        color: statusColor,
-                        size: 16,
-                      ),
-                    if (!showWarning) const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        status,
-                        style: TextStyle(
-                          color: statusColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 15),
-
-          Stack(
-            children: [
-              Container(
-                height: 8,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0E0E0),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              FractionallySizedBox(
-                widthFactor: progress,
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth:
+                        MediaQuery.of(context).size.width * 0.38),
                 child: Container(
-                  height: 8,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: progressColor,
-                    borderRadius: BorderRadius.circular(10),
+                    color: sBg,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isOk
+                            ? Icons.check_circle_rounded
+                            : Icons.warning_amber_rounded,
+                        color: sColor,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: sColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
-
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: progress,
+              backgroundColor: const Color(0xFFE0E0E0),
+              color: sColor,
+              minHeight: 8,
+            ),
+          ),
           if (showDetails) ...[
             const SizedBox(height: 10),
             Align(
@@ -583,7 +459,7 @@ class _FieldHealthScreenState extends State<FieldHealthScreen> {
                 style: const TextStyle(
                   color: Colors.black54,
                   fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -593,159 +469,84 @@ class _FieldHealthScreenState extends State<FieldHealthScreen> {
     );
   }
 
-  Widget _buildBottomNavigationBar() {
+  // ── Empty State ───────────────────────────────────────────────────────────
+
+  Widget _buildEmptyState(LanguageProvider lang) {
     return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 48),
       decoration: BoxDecoration(
-        color: Colors.black,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.sensors_off_rounded,
+              size: 52, color: Colors.black26),
+          const SizedBox(height: 14),
+          const Text(
+            'No readings yet',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.black45),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Press ON on the Home screen to start.',
+            style: TextStyle(fontSize: 13, color: Colors.black38),
           ),
         ],
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildBottomNavItem(
-                icon: Icons.home,
-                label: 'Home',
-                isSelected: selectedBottomNav == 0,
-                onTap: () {
-                  // ✅ FIX: Navigate back to home immediately
-                  Navigator.of(context).pushReplacement(
-                    PageRouteBuilder(
-                      pageBuilder: (context, animation, secondaryAnimation) => const YourFieldScreen(),
-                      transitionDuration: Duration.zero,
-                      reverseTransitionDuration: Duration.zero,
-                    ),
-                  );
-                },
-              ),
-              _buildBottomNavItem(
-                icon: Icons.eco,
-                label: 'Health',
-                isSelected: selectedBottomNav == 1,
-                onTap: () {
-                  // ✅ FIX: Already on this screen, do nothing
-                },
-              ),
-              _buildBottomNavItem(
-                icon: Icons.lightbulb_outline,
-                label: 'Advice',
-                isSelected: selectedBottomNav == 2,
-                onTap: () {
-                  // ✅ FIX: Navigate immediately
-                  Navigator.of(context).pushReplacement(
-                    PageRouteBuilder(
-                      pageBuilder: (context, animation, secondaryAnimation) => const AdviceScreen(),
-                      transitionDuration: Duration.zero,
-                      reverseTransitionDuration: Duration.zero,
-                    ),
-                  );
-                },
-              ),
-              _buildBottomNavItem(
-                icon: Icons.notifications_outlined,
-                label: 'Alerts',
-                isSelected: selectedBottomNav == 3,
-                badgeCount: 10,
-                onTap: () {
-                  // ✅ FIX: Navigate immediately
-                  Navigator.of(context).pushReplacement(
-                    PageRouteBuilder(
-                      pageBuilder: (context, animation, secondaryAnimation) => const AlertsScreen(),
-                      transitionDuration: Duration.zero,
-                      reverseTransitionDuration: Duration.zero,
-                    ),
-                  );
-                },
-              ),
-              _buildBottomNavItem(
-                icon: Icons.access_time,
-                label: 'History',
-                isSelected: selectedBottomNav == 4,
-                onTap: () {
-                  // ✅ FIX: Navigate immediately
-                  Navigator.of(context).pushReplacement(
-                    PageRouteBuilder(
-                      pageBuilder: (context, animation, secondaryAnimation) => const HistoryScreen(),
-                      transitionDuration: Duration.zero,
-                      reverseTransitionDuration: Duration.zero,
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
 
-  Widget _buildBottomNavItem({
-    required IconData icon,
+  // ── Tab Button ────────────────────────────────────────────────────────────
+
+  Widget _buildTabButton({
     required String label,
+    required IconData icon,
     required bool isSelected,
     required VoidCallback onTap,
-    int? badgeCount,
   }) {
     return GestureDetector(
       onTap: onTap,
-      // ✅ FIX: Add behavior for better tap detection
-      behavior: HitTestBehavior.opaque,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                color: isSelected ? const Color(0xFF4CAF50) : Colors.white60,
-                size: 26,
-              ),
-              const SizedBox(height: 5),
-              Text(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF2D5F4C) : Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          boxShadow: [
+            BoxShadow(
+              color: isSelected
+                  ? const Color(0xFF2D5F4C).withValues(alpha: 0.25)
+                  : Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                color: isSelected ? Colors.white : Colors.black38,
+                size: 20),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
                 label,
                 style: TextStyle(
-                  color: isSelected ? const Color(0xFF4CAF50) : Colors.white60,
-                  fontSize: 12,
+                  color: isSelected ? Colors.white : Colors.black38,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
-              ),
-            ],
-          ),
-          if (badgeCount != null)
-            Positioned(
-              top: -5,
-              right: -10,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD64545),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                constraints: const BoxConstraints(
-                  minWidth: 20,
-                  minHeight: 20,
-                ),
-                child: Center(
-                  child: Text(
-                    '$badgeCount',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
